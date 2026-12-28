@@ -976,11 +976,11 @@ print("[GLX v3.17.5] PART 2/5 loaded — Weapon + Visibility + EnemyValidity rea
 -- ==========================================
 -- 6. TARGET SERVICE
 -- ==========================================
-local TARGET_GRACE = 0.25; local KEEP_HYSTERESIS = 1.35; local ZOOM_TAU = 0.08
+local TARGET_GRACE = 0.25; local KEEP_HYSTERESIS = 0.90; local ZOOM_TAU = 0.08
 local targetGraceUntil = 0; local zoomSmoothed = nil
 local keepWallCheckUntil, keepWallVisible = 0, true
-local SWITCH_COOLDOWN = 0.30; local switchAwayKey = nil; local switchCooldownUntil = 0
-local SWITCH_RATIO = 0.50; local SWITCH_CHECK_INTERVAL = 0.05; local lastSwitchCheck = 0
+local SWITCH_COOLDOWN = 0.15; local switchAwayKey = nil; local switchCooldownUntil = 0
+local SWITCH_RATIO = 1.2; local SWITCH_CHECK_INTERVAL = 0.05; local lastSwitchCheck = 0
 local ACQUIRE_INTERVAL = 1 / 30; local lastAcquireAt = 0
 -- FIXED v3.17.5: ลบ ACQUIRE_SKIP — renderTick เรียก AcquireTarget แค่ทุก 1/30 วิ อยู่แล้ว
 -- และ skip % 3 ข้างในทำให้เหลือ 10Hz ต่อ (acquire ดีเลย์ได้ถึง 100ms → เป้าหลุดบ่อย)
@@ -1042,7 +1042,7 @@ end
 -- OPTIMIZED: เรียกจาก renderTick เฉพาะทุก ACQUIRE_INTERVAL (1/30 วิ) — ไม่ต้อง skip เฟรมซ้ำอีก
 function TargetService:AcquireTarget(camera, screenX, screenY, scaledFOV)
     local closestDistSq = scaledFOV * scaledFOV
-    local banRadiusSq = (scaledFOV*0.12)*(scaledFOV*0.12)
+    local banRadiusSq = (scaledFOV*0.05)*(scaledFOV*0.05)
     local closestPlayer, bestPart = nil, nil
     local now = os.clock()
     local cooldownActive = switchCooldownUntil > now and switchAwayKey ~= nil
@@ -1092,7 +1092,7 @@ function TargetService:CheckSwitch(camera, screenX, screenY, scaledFOV)
     if limitSq <= 0 then return end
     
     local cooldownActive = switchCooldownUntil > now and switchAwayKey ~= nil
-    local banRadiusSq = (scaledFOV*0.12)*(scaledFOV*0.12)
+    local banRadiusSq = (scaledFOV*0.05)*(scaledFOV*0.05)
     local bestDistSq = limitSq; local bestPlayer, bestPart = nil, nil
     local players = Players:GetPlayers()
     
