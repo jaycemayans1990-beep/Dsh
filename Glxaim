@@ -154,10 +154,10 @@ print("[GLX v3.17.5] step1: cleanup OK")
 local State = {
     Aimbot = true, TeamCheck = true, WallCheck = false, Prediction = true,
     PredReactivity = 1.5, PredMaxSlew = 3.0, TrackBoost = 1.5, LagComp = true,
-    DragSwitch = true, FlickSpeed = 90, FreeSteer = true, SwitchAssist = true,
+    DragSwitch = true, FlickSpeed = 60, FreeSteer = true, SwitchAssist = true,
     WeaponCheck = false, TargetPartMode = "Head", PingCompensation = true,
     DropIsMultiplier = true, AutoBulletSpeed = true, BulletSpeed = 5000,
-    BulletGravity = workspace.Gravity, Smoothness = 0.8, FOV = 100,
+    BulletGravity = workspace.Gravity, Smoothness = 0.8, FOV = 200,
     ShowFOV = false, ESP = true, ESPName = true, Teleport = false
 }
 
