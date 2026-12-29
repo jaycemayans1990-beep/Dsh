@@ -1,76 +1,7 @@
 -- =====================================================================
--- GLX_aimbot_v3.17.5_Fixed — Optimized & Bug-Fixed
+-- GLX_aimbot_v3.17.6 — Smooth-Track & High-Accuracy Prediction
 -- Game: Place 118367369949006 (ACS_Engine, gravity=58)
 -- =====================================================================
-
---[[
-  CHANGELOG v3.17.4 → v3.17.5 (bugfix + perf pass):
-  ✓ load time: จับ LOAD_START ที่บรรทัดแรก (เดิม os.clock() ท้ายไฟล์ → รายงาน ~0.000s)
-  ✓ TeamCheck: TeamColor fallback ทำงานเฉพาะเมื่อ TeamColor จริง (TeamColor default = White
-      → ในเกมที่ไม่มี Team ทุกคนจะถูกกรองเป็นเพื่อน → aimbot/ESP/TP ไม่เห็นใครเลย)
-  ✓ Visibility cache: key = part ที่เช็ค + ตรวจ pierceCount ตรงกัน (เดิม key แค่ character
-      และไม่เช็ค pierce → ผลจาก ESP (5 pierce) ไปโผล่ใน aimbot (1 pierce) และกลับกัน)
-  ✓ เอา pcall ออกจาก hot path ของ VisCache raycast (กัน overhead ต่อผู้เล่นต่อเฟรม)
-  ✓ KeepTarget wall cache ถูกล้างเมื่อ AcquireTarget สลับเป้า (เดิมค่าเก่าค้าง 1/15 วิ)
-  ✓ renderTick: cache camera.CFrame ครั้งเดียวต่อเฟรม + FOV px/deg จาก fovDeg ที่ clamp แล้ว
-  ✓ FPS meter รวมเข้า Heartbeat เดียวกับ watchdog (ลด connection ต่อเฟรม)
-  ✓ ลบ PlayerRemoving handler ซ้ำ (VisCache/PlayerCache ถูกล้างสองรอบ)
-  ✓ Slider quantization คิดจาก min (เดิม round จาก 0 → ค่าที่ได้เพี้ยนจาก step)
-  ✓ ESP/accelerator หัก dt ส่วนที่เหลือ (ไม่ทิ้งเศษ → tick ไม่แกว่ง)
-  ✓ AcquireTarget: ลบ skip % 3 ซ้ำกับ ACQUIRE_INTERVAL (เดิม acquire จริง ~10Hz → เป้าหลุดบ่อย)
-  ✓ Tool watcher: ตัด connection ตอน CleanAll (เดิมค้างบน Tool) + align getZoomScale cap 12
-  ✓ Visibility pierce: ระยะเทียบต้องวัดจาก origin ของ pierce นั้น (เดิมใช้ระยะเดิมซ้ำ → pierce 2+ ผิดผล)
-  ✓ version string ของ runtime ตรงกันทั้งไฟล์
-
-  CHANGELOG v3.17.3 → v3.17.4 (UI redesign — harness 12/12):
-  ✓ หน้าต่างแนวนอน 560x300 (เดิมแนวตั้ง 290x400 ล้นจอ)
-  ✓ แท็บ 5 หมวด: AIM / VISUAL / WEAPON / MOVE / MISC — แต่ละหมวดมีหน้าของตัวเอง
-  ✓ ScrollingFrame เลื่อนได้จริง: ScrollBarThickness 4, ScrollingDirection Y, AutomaticCanvasSize Y
-  ✓ ลากสไลเดอร์แล้วล็อคสกอลล์ชั่วคราว (ScrollingEnabled=false) → ปลดคืนตอนปล่อย (เดิมจอเลื่อนตามนิ้ว)
-  ✓ สไลเดอร์มี knob + แถบหนา 8px แตะง่ายขึ้น
-  ✓ ทุกคอนโทรลอยู่ในหน้าแท็บ (เดิมยัดใน ScrollFrame ตรง ๆ 25 ตัว)
-
-  CHANGELOG v3.17.2 → v3.17.3 (harness 10/10):
-  ✓ snap: `aimDirSmoothed = aimDir` เป็น no-op (aimDir = aimDirSmoothed) → หลังสลับด้าน errDeg ค้าง ~60° เฟรมแรก
-      แก้: snap ไป desiredDirection + ข้ามเพดาน maxStepPx (alpha = 1) เมื่อเพิ่งสลับเป้า หรือ errDeg > 25
-  ✓ error วัดเทียบ desiredDirection (เป้าจริง) ไม่ใช่ aimDir (EMA) — เดิม EMA ชี้เป้าเก่า → errDeg เล็กผิด → ไม่ snap
-  ✓ prevAimTarget ล้างเมื่อไม่มีเป้า (เดิมค้าง → acquire เป้าเดิมกลับมาแล้ว targetChanged = false)
-  ✓ flick release ล้าง aimDirSmoothed/errTrend/steerActive (เดิมกล้องไถลตามทิศเป้าเก่าหลัง flick)
-  ✓ ESP ClearAll ล้าง ESPRegistry (เดิม sweeper ถือ instance ตายค้าง)
-  ✓ NameTag rebuild เมื่อ Adornee ไม่ใช่ Head ปัจจุบัน (เดิมค้างชี้ Head ที่ถูกแทน)
-  ✓ TP ground snap: เรย์จาก +25 ลง 120 (เดิม +4 ลง 30 → ดาดฟ้า/หลุมไม่เจอพื้น → ใช้ Y ของเป้า)
-  ✓ load report: guard CurrentCamera nil (เดิม index ตรง = error ท้ายสคริปต์) + แสดง memory จริง (getMemoryUsage เดิม dead code)
-
-  CHANGELOG v3.17 → v3.17.1 (บั๊ก ESP บางคนไม่ติด + กล้องสั่นตอนซูม):
-  ✓ getComponents: re-fetch part ที่เป็น nil ด้วย (เดิม cache poison → ผู้เล่นหลุด ESP ถาวร)
-  ✓ Aim controller: เปลี่ยนจาก deg-rate×zoom เป็น pixel-space + deadband + EMA
-  ✓ Flick threshold: คูณตามระดับ zoom (เดิมซูมแล้ว camera ที่ script เขียนเองถูกอ่านเป็น "มือผู้ใช้" → flick ถี่)
-  ✓ Steering: hysteresis + ปิดตอนซูม (เดิม toggle ทุกเฟรม → steerInfluence แกว่ง → กล้องสั่น)
-  ✓ Ping: EMA แทนค่าดิบ (เดิมกระโดดทุก 0.5s → lead เปลี่ยน → จุดเล็งกระโดด)
-  ✓ EMA ทิศทางเล็ง: tau ยาวขึ้นตาม zoom, snap เมื่อ error > 25°
-
-  CHANGELOG v3.17.1b (Teleport):
-  ✓ computeSpot: อยู่ "หลัง" เป้าจริง (เดิม CFrame.new(0,0,-DIST) = หน้าเป้า เพราะ LookVector = -Z)
-  ✓ หันหน้าเข้าหาเป้า (เดิมหันหลังให้เป้า dot = -1)
-  ✓ pickTarget ใช้ isValidEnemy (เคารพ TeamCheck/forcefield/HP) — เดิม hardcode team check ไม่สน toggle
-  ✓ crosshair โดนเพื่อน/NPC → fallback ไปหาเป้าใกล้กลางจอ (เดิม return nil = TP ไม่ทำงาน)
-  ✓ cooldown 0.6s + เช็ค State.Teleport (เดิมสแปมได้, toggle ไม่มีผลกับ logic)
-  ✓ กันโผล่ในผนัง (raycast เป้า→จุดหมาย), ground snap Y, เคลียร์ velocity, Humanoid.Sit = false
-  ✓ getgenv().Glx_TP = {Teleport, PickTarget, ComputeSpot, State} สำหรับ debug
-
-  CHANGELOG v3.16 → v3.17:
-  ✓ Torso targeting uses UpperTorso/LowerTorso (was: HumanoidRootPart)
-  ✓ Visibility cache shared between ESP & aimbot (reduced Raycast calls)
-  ✓ Prediction: secant iteration capped by distance, early-exit for close targets
-  ✓ TargetStates cleanup: weak-value table replaces polling task.spawn
-  ✓ RenderTick: split fast/slow paths — acquire only every 3 frames
-  ✓ Camera smoothing: framerate-independent lerp with proper delta scaling
-  ✓ WeaponService: dynamic gravity from ACS config with multiplier
-  ✓ Memory: CleanAll disconnects all connections properly
-  ✓ Removed dead code (samples counter, redundant pcall wrappers)
-  ✓ Better error messages (decoded M1-M11 strings for debugging)
-  ✓ FOV circle: fixed fallback when Drawing.new unavailable
-]]
 
 local LOAD_START = os.clock()
 
@@ -88,7 +19,7 @@ if not LocalPlayer then
 end
 
 if not LocalPlayer then
-    warn("[GLX v3.17.5] LocalPlayer not found — aborting")
+    warn("[GLX v3.17.6] LocalPlayer not found — aborting")
     return
 end
 
@@ -146,7 +77,7 @@ if getgenv().Glx_Cleanup and type(getgenv().Glx_Cleanup.CleanAll) == "function" 
 end
 getgenv().Glx_Cleanup = CleanupManager
 getgenv().Glx_Running = true
-print("[GLX v3.17.5] step1: cleanup OK")
+print("[GLX v3.17.6] step1: cleanup OK")
 
 -- ==========================================
 -- 2. STATE
@@ -157,14 +88,13 @@ local State = {
     DragSwitch = true, FlickSpeed = 60, FreeSteer = true, SwitchAssist = true,
     WeaponCheck = false, TargetPartMode = "Head", PingCompensation = true,
     DropIsMultiplier = true, AutoBulletSpeed = true, BulletSpeed = 5000,
-    BulletGravity = workspace.Gravity, Smoothness = 0.8, FOV = 200,
+    BulletGravity = workspace.Gravity, Smoothness = 0.8, FOV = 150,
     ShowFOV = false, ESP = true, ESPName = true, Teleport = false
 }
 
 local function getCamera() return Workspace.CurrentCamera end
 local DEFAULT_FOV = 70
 local function getZoomScale(camera)
-    -- FIXED v3.17.5: cap 12 ให้ตรงกับ zoomNow ใน renderTick (เดิม cap 5 → flick threshold ตันที่ 5x)
     return math.clamp(DEFAULT_FOV / math.max(camera.FieldOfView, 1), 1, 12)
 end
 local cachedPing, pingUntil = 0.025, 0
@@ -174,7 +104,6 @@ local function getPing()
     if now >= pingUntil then
         local success, ping = pcall(LocalPlayer.GetNetworkPing, LocalPlayer)
         local raw = (success and type(ping) == "number" and ping > 0) and ping or 0.025
-        -- FIXED v3.17.1: EMA — ping ดิบกระโดดทุก 0.5s → lead time เปลี่ยน → จุดเล็งกระโดด → กล้องกระตุก
         cachedPing += (raw - cachedPing) * 0.35
         pingUntil = now + 0.5
     end
@@ -202,7 +131,7 @@ end
 -- 3.5 FORWARD DECLARATIONS
 -- ==========================================
 local WeaponService, ESPService, clearESPVisuals, setStickyStatus, TPService
-local isValidEnemyFn = nil   -- forward ref: isValidEnemy นิยามใน Part 2/5
+local isValidEnemyFn = nil
 local setStatusFn = nil
 local function setGlxStatus(msg)
     print("[GLX] " .. tostring(msg))
@@ -212,7 +141,7 @@ end
 -- ==========================================
 -- 3.6 UI CONSTRUCTION
 -- ==========================================
-print("[GLX v3.17.5] step2: building UI")
+print("[GLX v3.17.6] step2: building UI")
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "Glx_UI"; ScreenGui.ResetOnSpawn = false; ScreenGui.DisplayOrder = 999999
 do
@@ -233,10 +162,9 @@ do
         if okP and ScreenGui.Parent ~= nil then break end
     end
 end
-if not ScreenGui.Parent then warn("[GLX v3.17.5] UI parent failed") end
+if not ScreenGui.Parent then warn("[GLX v3.17.6] UI parent failed") end
 CleanupManager:AddInstance("MainUI", ScreenGui)
 
--- ===== ปุ่มเปิด/ปิด (ลากได้) =====
 local ToggleBtn = Instance.new("TextButton")
 ToggleBtn.Size = UDim2.new(0, 45, 0, 45); ToggleBtn.Position = UDim2.new(0, 28, 0, 130)
 ToggleBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25); ToggleBtn.Text = "Glx"
@@ -246,7 +174,6 @@ local btnCorner = Instance.new("UICorner"); btnCorner.CornerRadius = UDim.new(0,
 local btnStroke = Instance.new("UIStroke"); btnStroke.Color = Color3.fromRGB(0, 255, 153)
 btnStroke.Thickness = 2; btnStroke.Parent = ToggleBtn
 
--- ===== หน้าต่างแนวนอน =====
 local UI_W, UI_H = 560, 300
 local MainFrame = Instance.new("Frame")
 MainFrame.Size = UDim2.new(0, UI_W, 0, UI_H); MainFrame.Position = UDim2.new(0, 220, 0, 140)
@@ -280,7 +207,7 @@ end
 
 local TitleBar = Instance.new("TextLabel")
 TitleBar.Size = UDim2.new(1, 0, 0, 30); TitleBar.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-TitleBar.RichText = true; TitleBar.Text = "  <font color=\"#00FF99\">GLX</font> ADVANCED v3.17.5"
+TitleBar.RichText = true; TitleBar.Text = "  <font color=\"#00FF99\">GLX</font> ADVANCED v3.17.6"
 TitleBar.TextColor3 = Color3.fromRGB(255, 255, 255); TitleBar.Font = Enum.Font.GothamBold
 TitleBar.TextSize = 14; TitleBar.TextXAlignment = Enum.TextXAlignment.Left; TitleBar.Parent = MainFrame
 local titleCorner = Instance.new("UICorner"); titleCorner.CornerRadius = UDim.new(0, 8); titleCorner.Parent = TitleBar
@@ -301,7 +228,6 @@ ToggleBtn.MouseButton1Click:Connect(function()
 end)
 toggleBtnWasDragged = enableDrag(ToggleBtn, ToggleBtn); enableDrag(TitleBar, MainFrame)
 
--- ===== แถบแท็บ (ซ้าย) =====
 local TAB_W = 96
 local TabBar = Instance.new("Frame")
 TabBar.Size = UDim2.new(0, TAB_W, 1, -52); TabBar.Position = UDim2.new(0, 6, 0, 34)
@@ -309,7 +235,6 @@ TabBar.BackgroundTransparency = 1; TabBar.Parent = MainFrame
 local tabList = Instance.new("UIListLayout")
 tabList.Padding = UDim.new(0, 4); tabList.SortOrder = Enum.SortOrder.LayoutOrder; tabList.Parent = TabBar
 
--- ===== พื้นที่เนื้อหา (เลื่อนได้) =====
 local Content = Instance.new("ScrollingFrame")
 Content.Size = UDim2.new(1, -(TAB_W + 18), 1, -52); Content.Position = UDim2.new(0, TAB_W + 12, 0, 34)
 Content.BackgroundTransparency = 1; Content.BorderSizePixel = 0
@@ -332,7 +257,6 @@ local function unlockScroll()
 end
 CleanupManager:AddCustomCleanup(unlockScroll)
 
--- ===== หน้าต่อหมวด =====
 local pages, tabButtons = {}, {}
 local activeTab = nil
 local COLOR_TAB_ON = Color3.fromRGB(0, 115, 95)
@@ -453,10 +377,9 @@ local function createSlider(parent, text, min, max, default, step, callback)
     sliderBar.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
-            lockScroll(Content)   -- กันไม่ให้จอเลื่อนตามระหว่างลากสไลเดอร์
+            lockScroll(Content)
             local function update(inp)
                 local ratio = math.clamp((inp.Position.X - sliderBar.AbsolutePosition.X) / math.max(sliderBar.AbsoluteSize.X, 1), 0, 1)
-                -- FIXED v3.17.5: quantize จาก min (เดิม round จาก 0 → min ที่ไม่ลงตัวกับ step เพี้ยน)
                 local raw = min + ratio * (max - min)
                 local n = math.floor((raw - min) / step + 0.5)
                 local stepped = math.floor((min + n * step) * 1e6 + 0.5) / 1e6
@@ -483,14 +406,12 @@ local function createSlider(parent, text, min, max, default, step, callback)
     end)
 end
 
--- ===== สร้างแท็บ =====
 local pageAim = createPage("Aim", "AIM", 1)
 local pageVisual = createPage("Visual", "VISUAL", 2)
 local pageWeapon = createPage("Weapon", "WEAPON", 3)
 local pageMove = createPage("Move", "MOVE", 4)
 local pageMisc = createPage("Misc", "MISC", 5)
 
--- AIM
 createToggle(pageAim, "Enable Aimbot", State.Aimbot, function(v) State.Aimbot = v end)
 createModeSelector(pageAim, "Target Part", { "Head", "Torso", "Random" }, 1, function(v) State.TargetPartMode = v end)
 createToggle(pageAim, "Team Check", State.TeamCheck, function(v) State.TeamCheck = v end)
@@ -503,7 +424,6 @@ createToggle(pageAim, "Free Steer", State.FreeSteer, function(v) State.FreeSteer
 createToggle(pageAim, "Switch Assist", State.SwitchAssist, function(v) State.SwitchAssist = v end)
 createSlider(pageAim, "Catch-Up Boost", 0, 3, State.TrackBoost, 0.05, function(v) State.TrackBoost = v end)
 
--- VISUAL
 createToggle(pageVisual, "ESP Wallhack", State.ESP, function(v)
     State.ESP = v; if ESPService and clearESPVisuals and not v then clearESPVisuals(true, false) end
 end)
@@ -512,7 +432,6 @@ createToggle(pageVisual, "ESP Username", State.ESPName, function(v)
 end)
 createToggle(pageVisual, "Show FOV Circle", State.ShowFOV, function(v) State.ShowFOV = v end)
 
--- WEAPON
 createToggle(pageWeapon, "Prediction Engine", State.Prediction, function(v) State.Prediction = v end)
 createToggle(pageWeapon, "Ping Compensation", State.PingCompensation, function(v) State.PingCompensation = v end)
 createToggle(pageWeapon, "Lag Comp", State.LagComp, function(v) State.LagComp = v end)
@@ -528,19 +447,17 @@ createToggle(pageWeapon, "Drop Value Mode: Multiplier", State.DropIsMultiplier, 
     if WeaponService then WeaponService:InvalidateCache(); WeaponService:UpdateAuto() end
 end)
 
--- MOVE
 createToggle(pageMove, "Teleport System", State.Teleport, function(v)
     State.Teleport = v; if TPService and TPService.setEnabled then TPService.setEnabled(v) end
     if not v then setGlxStatus("Teleport disabled") end
 end)
 
--- MISC
 createToggle(pageMisc, "Weapon Check", State.WeaponCheck, function(v) State.WeaponCheck = v end)
 
 selectTab("Aim")
 if TPService and TPService.setEnabled then TPService.setEnabled(State.Teleport) end
 
-setGlxStatus("v3.17.5 Ready")
+setGlxStatus("v3.17.6 Ready")
 
 -- ==========================================
 -- 3.9 TELEPORT SYSTEM (unchanged)
@@ -567,7 +484,6 @@ do
         local myChar = LocalPlayer.Character
         local checkEnemy = isValidEnemyFn or function(plr) return plr ~= LocalPlayer end
 
-        -- 1) ray จากกลางจอ — ต้องเป็นศัตรูจริง (ใช้ isValidEnemy: เคารพ TeamCheck/forcefield/HP)
         local rayParams = RaycastParams.new(); rayParams.FilterType = Enum.RaycastFilterType.Exclude
         rayParams.FilterDescendantsInstances = myChar and { myChar } or {}
         local hit = Workspace:Raycast(cam.CFrame.Position, cam.CFrame.LookVector * 1000, rayParams)
@@ -581,7 +497,6 @@ do
             end
         end
 
-        -- 2) fallback: ใกล้กลางจอที่สุด — เดิมถ้า crosshair โดนเพื่อน/NPC จะ return nil ทันที (TP ไม่ทำงาน)
         local vp = cam.ViewportSize * 0.5
         local best, bestDist
         for _, plr in ipairs(Players:GetPlayers()) do
@@ -600,9 +515,6 @@ do
         return best
     end
 
-    -- FIXED: เดิมใช้ target.CFrame * CFrame.new(0, 0, -DIST) ซึ่ง = "หน้าเป้า" (LookVector = -Z)
-    --        → โผล่หน้าเป้าแล้วหันหลังให้เป้า (dot offset กับ LookVector = +10)
-    -- คืนค่า: spot (หลังเป้า), fwd (ทิศที่เป้ามอง → ใช้หันกลับไปหาเป้า)
     local function computeSpot(targetCF)
         local lv = targetCF.LookVector
         local fwd = Vector3.new(lv.X, 0, lv.Z)
@@ -613,7 +525,7 @@ do
     local function teleport()
         if not State.Teleport then setGlxStatus("Teleport is OFF"); return end
         local now = os.clock()
-        if now - lastTP < TP_COOLDOWN then return end   -- กันสแปม CFrame (โดน rubber-band/flag)
+        if now - lastTP < TP_COOLDOWN then return end
 
         local char = LocalPlayer.Character
         local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -625,7 +537,6 @@ do
 
         local spot, fwd = computeSpot(target.CFrame)
 
-        -- กันไปโผล่ในผนัง: ray จากเป้าไปจุดหมาย ถ้ามีของกั้นให้ขยับเข้ามาใกล้เป้า
         local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude
         rp.FilterDescendantsInstances = { char, target.Parent }
         local dir = spot - target.Position
@@ -636,8 +547,6 @@ do
             end
         end
 
-        -- วางบนพื้น (กันลอย/จมดิน เพราะ Y ของเป้าไม่ใช่ Y ของจุดหมาย)
-        -- FIXED v3.17.3: เดิมเรย์จาก spot+4 ลงแค่ 30 studs → พื้นที่ต่ำ/สูงกว่านั้น (ดาดฟ้า/หลุม) ไม่เจอ → ใช้ Y ของเป้า
         local grp = RaycastParams.new(); grp.FilterType = Enum.RaycastFilterType.Exclude
         grp.FilterDescendantsInstances = { char, target.Parent }
         local okG, ground = pcall(Workspace.Raycast, Workspace, spot + Vector3.new(0, 25, 0), Vector3.new(0, -120, 0), grp)
@@ -651,7 +560,7 @@ do
             myRoot.AssemblyLinearVelocity = Vector3.zero
             myRoot.AssemblyAngularVelocity = Vector3.zero
         end)
-        myRoot.CFrame = CFrame.lookAt(spot, spot + fwd)   -- อยู่หลังเป้า + หันเข้าหาเป้า
+        myRoot.CFrame = CFrame.lookAt(spot, spot + fwd)
         setGlxStatus("TP behind " .. (target.Parent and target.Parent.Name or "target"))
     end
 
@@ -675,11 +584,9 @@ do
 end
 
 if TPService and TPService.setEnabled then TPService.setEnabled(State.Teleport) end
-print("[GLX v3.17.5] PART 1/5 loaded — UI + Teleport ready")
+print("[GLX v3.17.6] PART 1/5 loaded — UI + Teleport ready")
 -- =====================================================================
 -- Part 2/5: Weapon Service + Visibility Service + Enemy Validity (v3.17)
--- ต้องมี Part 1/5 รันก่อน
--- CHANGES: shared visibility cache, better ACS field detection, dynamic gravity
 -- =====================================================================
 
 -- ==========================================
@@ -695,7 +602,6 @@ end
 local WeaponCache = setmetatable({}, { __mode = "k" })
 function WeaponService:InvalidateCache() table.clear(WeaponCache) end
 
--- ACS_Engine field mapping — game uses: MuzzleVelocity, BulletDrop, ShootRate, etc.
 local VELOCITY_KEYS = { "MuzzleVelocity", "Velo", "BulletSpeed", "Velocity", "MuzzleSpeed" }
 local DROP_KEYS = { "BulletDrop", "Drop", "Gravity", "BulletGravity" }
 
@@ -719,12 +625,10 @@ function WeaponService:UpdateAuto()
     if acsSettings and acsSettings:IsA("ModuleScript") then
         local success, config = pcall(require, acsSettings)
         if success and type(config) == "table" then
-            -- Velocity detection
             for _, key in ipairs(VELOCITY_KEYS) do
                 local s = config[key]
                 if type(s) == "number" and s > 0 then speed = s; break end
             end
-            -- Drop detection
             for _, key in ipairs(DROP_KEYS) do
                 local drop = config[key]
                 if type(drop) == "number" then
@@ -732,7 +636,6 @@ function WeaponService:UpdateAuto()
                     break
                 end
             end
-            -- Launcher override: no gravity unless grenade
             if isLauncher and not toolName:find("grenade") then
                 gravity = 0
             end
@@ -745,8 +648,6 @@ function WeaponService:UpdateAuto()
 end
 
 local HookedTools = setmetatable({}, { __mode = "k" })
--- FIXED v3.17.5: เก็บ connection ของ tool watcher ไว้ (array + tool ref) แล้วตัดเมื่อ Tool หลุด/เปลี่ยนตัวละคร
--- เดิม conn ไม่ถูกเก็บ → ค้างบน Tool ตลอดไปหลัง CleanAll และไม่เคย unhook
 local ToolWatcherConns = {}
 local CONFIG_HINTS = { "acs_settings", "settings", "config" }
 local function unhookTool(tool)
@@ -785,7 +686,6 @@ end
 CleanupManager:AddCustomCleanup(unhookAllTools)
 local function setupCharacterWeaponListener(char)
     if not char then return end
-    -- FIXED v3.17.5: สแกน Tool ที่มีอยู่แล้ว (เดิม hook เฉพาะที่เพิ่มทีหลัง → ตอนโหลดสคริปต์ถือ Tool อยู่ไม่เคย hook)
     for _, child in ipairs(char:GetChildren()) do
         if child:IsA("Tool") then hookToolConfigWatcher(child) end
     end
@@ -818,11 +718,8 @@ RayParams.FilterType = Enum.RaycastFilterType.Exclude
 RayParams.IgnoreWater = true
 local ScratchFilter = {}
 
--- Shared visibility cache: maps targetPart (weak key) -> { visible, checkedAt, pierce }
--- FIXED v3.17.5: เดิม key = character และไม่ตรวจ pierceCount/specificPart
--- → ผลจาก ESP (5 pierce = มองทะลุของบาง) ถูกใช้ต่อใน aimbot (1 pierce) และกลับกัน
 local VisCache = setmetatable({}, { __mode = "k" })
-local VIS_CACHE_TTL = 0.15 -- cache valid for 150ms (shared between aimbot + ESP)
+local VIS_CACHE_TTL = 0.15
 
 local function writeVisCache(part, pierce, visible)
     if not part then return end
@@ -841,7 +738,6 @@ function VisibilityService:CheckVisibility(targetCharacter, pierceCount, specifi
     end
     if not targetPart then return false end
 
-    -- Cache lookup: ต้องตรงทั้ง part และจำนวน pierce
     local entry = VisCache[targetPart]
     if entry and entry.pierce == maxPierces and (os.clock() - entry.checkedAt) < VIS_CACHE_TTL then
         return entry.visible
@@ -864,14 +760,12 @@ function VisibilityService:CheckVisibility(targetCharacter, pierceCount, specifi
     if myChar then n += 1; ScratchFilter[n] = myChar end
     RayParams.FilterDescendantsInstances = ScratchFilter
 
-    -- Hot path: ไม่มี pcall ต่อ ray (raycast ปกติไม่ error; error = ถือว่าไม่เห็น ปลอดภัยกว่า)
     for i = 1, maxPierces do
         local result = Workspace:Raycast(currentOrigin, currentDirection, RayParams)
         if not result then
             writeVisCache(targetPart, maxPierces, true)
             return true
         end
-        -- FIXED v3.17.5: ระยะต้องวัดจาก origin ปัจจุบันต่อ pierce (เดิมใช้ distToTarget เดิมซ้ำทุกครั้ง)
         local remaining = (targetPos - currentOrigin).Magnitude
         if math.abs(result.Distance - remaining) < 0.03 then
             writeVisCache(targetPart, maxPierces, true)
@@ -921,12 +815,9 @@ local function getComponents(player)
         }
         PlayerCache[player] = entry
     end
-    -- FIXED v3.17.1: re-fetch nil OR stale references (was: only re-fetched non-nil)
-    -- Old logic skipped nil → cache poisoned when parts hadn't loaded yet → player permanently invisible to ESP
     if not entry.Humanoid or entry.Humanoid.Parent ~= char then entry.Humanoid = char:FindFirstChildOfClass("Humanoid") end
     if not entry.Root or entry.Root.Parent ~= char then entry.Root = char:FindFirstChild("HumanoidRootPart") end
     if not entry.Head or entry.Head.Parent ~= char then entry.Head = char:FindFirstChild("Head") end
-    -- Also re-fetch torso parts (used by aimbot, added for completeness)
     if not entry.UpperTorso or entry.UpperTorso.Parent ~= char then entry.UpperTorso = char:FindFirstChild("UpperTorso") end
     if not entry.LowerTorso or entry.LowerTorso.Parent ~= char then entry.LowerTorso = char:FindFirstChild("LowerTorso") end
     return entry
@@ -945,9 +836,6 @@ local function isValidEnemy(player)
         entry.FFCheckUntil = nowFF + 0.25
     end
     if entry.HasForceField then return false end
-    -- FIXED v3.17.5: TeamColor default = White (Number 1) → เกมที่ไม่มี Team (Team = nil)
-    -- ทำให้ myColor == pColor (White) เสมอ → ทุกคนถูกมองเป็นเพื่อน → aimbot/ESP/TP ไม่เห็นใคร
-    -- แก้: เทียบ Team ก่อน; TeamColor ใช้เฉพาะเมื่อทั้งคู่ไม่มี Team และเป็นสีจริง (ไม่ใช่ White)
     if State.TeamCheck then
         local myTeam, pTeam = LocalPlayer.Team, player.Team
         if myTeam and pTeam then
@@ -961,41 +849,35 @@ local function isValidEnemy(player)
     end
     return true
 end
-isValidEnemyFn = isValidEnemy   -- ให้ TP service (Part 1/5) ใช้ team/forcefield check ชุดเดียวกับ ESP/aimbot
+isValidEnemyFn = isValidEnemy
 CleanupManager:AddConn("PlayerRemovingCaches", Players.PlayerRemoving:Connect(function(player)
     PlayerCache[player] = nil
 end))
 
-print("[GLX v3.17.5] PART 2/5 loaded — Weapon + Visibility + EnemyValidity ready")
+print("[GLX v3.17.6] PART 2/5 loaded — Weapon + Visibility + EnemyValidity ready")
 -- =====================================================================
 -- Part 3/5: Target Service + Prediction Engine (v3.17)
--- ต้องมี Part 1+2 รันก่อน
--- CHANGES: proper torso targeting, optimized secant, better state mgmt
 -- =====================================================================
 
 -- ==========================================
 -- 6. TARGET SERVICE
 -- ==========================================
-local TARGET_GRACE = 0.25; local KEEP_HYSTERESIS = 0.90; local ZOOM_TAU = 0.08
+local TARGET_GRACE = 0.16; local KEEP_HYSTERESIS = 0.90; local ZOOM_TAU = 0.08
 local targetGraceUntil = 0; local zoomSmoothed = nil
 local keepWallCheckUntil, keepWallVisible = 0, true
-local SWITCH_COOLDOWN = 0.15; local switchAwayKey = nil; local switchCooldownUntil = 0
-local SWITCH_RATIO = 1.2; local SWITCH_CHECK_INTERVAL = 0.05; local lastSwitchCheck = 0
+local SWITCH_COOLDOWN = 0.08; local switchAwayKey = nil; local switchCooldownUntil = 0
+local SWITCH_RATIO = 1.08; local SWITCH_CHECK_INTERVAL = 0.03; local lastSwitchCheck = 0
 local ACQUIRE_INTERVAL = 1 / 30; local lastAcquireAt = 0
--- FIXED v3.17.5: ลบ ACQUIRE_SKIP — renderTick เรียก AcquireTarget แค่ทุก 1/30 วิ อยู่แล้ว
--- และ skip % 3 ข้างในทำให้เหลือ 10Hz ต่อ (acquire ดีเลย์ได้ถึง 100ms → เป้าหลุดบ่อย)
 
 local TargetService = { CurrentTarget = nil, TargetPart = nil, LockedPartName = nil }
 local RANDOM_PARTS = { "Head", "UpperTorso", "LowerTorso", "HumanoidRootPart" }
 
--- FIXED: Proper torso targeting using UpperTorso/LowerTorso
 function TargetService:GetTargetPart(char)
     local root = char:FindFirstChild("HumanoidRootPart")
     if State.TargetPartMode == "Head" then
         return char:FindFirstChild("Head") or root
     end
     if State.TargetPartMode == "Torso" then
-        -- Try UpperTorso first (chest hitbox), then LowerTorso, then root
         return char:FindFirstChild("UpperTorso") or char:FindFirstChild("LowerTorso") or root
     end
     if State.TargetPartMode == "Random" then
@@ -1024,7 +906,6 @@ function TargetService:KeepTarget(camera, screenX, screenY, scaledFOV)
     if not (part and part.Parent and part:IsDescendantOf(target.Character)) then return false, false end
     if State.WallCheck then
         local nowWC = os.clock()
-        -- FIXED v3.17.5: หักส่วนที่เหลือ (เดิมตั้ง now+1/15 เป๊ะ → รอบตรวจถัดไปเลื่อนออกทุกครั้ง)
         if nowWC >= keepWallCheckUntil then
             keepWallCheckUntil = keepWallCheckUntil + (1/15)
             if keepWallCheckUntil < nowWC then keepWallCheckUntil = nowWC + (1/15) end
@@ -1039,7 +920,6 @@ function TargetService:KeepTarget(camera, screenX, screenY, scaledFOV)
     return dx*dx + dy*dy <= keepRadius*keepRadius, false
 end
 
--- OPTIMIZED: เรียกจาก renderTick เฉพาะทุก ACQUIRE_INTERVAL (1/30 วิ) — ไม่ต้อง skip เฟรมซ้ำอีก
 function TargetService:AcquireTarget(camera, screenX, screenY, scaledFOV)
     local closestDistSq = scaledFOV * scaledFOV
     local banRadiusSq = (scaledFOV*0.05)*(scaledFOV*0.05)
@@ -1067,7 +947,6 @@ function TargetService:AcquireTarget(camera, screenX, screenY, scaledFOV)
     if closestPlayer then
         if closestPlayer ~= self.CurrentTarget then
             self.LockedPartName = nil
-            -- FIXED v3.17.5: ล้างแคชกำแพงของเป้าเก่า (เดิมค่าค้างได้ถึง 1/15 วิ หลังสลับเป้า)
             keepWallCheckUntil = 0
             keepWallVisible = true
         end
@@ -1122,7 +1001,6 @@ end
 -- ==========================================
 -- 7. ADVANCED PREDICTION ENGINE (optimized)
 -- ==========================================
--- FIXED: Use weak-value metatable for automatic cleanup — no polling task needed
 local TargetStates = setmetatable({}, { __mode = "k" })
 local MAX_SAMPLE_DT = 0.1; local MAX_PREDICTION_TIME = 5.0
 local MAX_DV_PER_SAMPLE = 35; local SPIKE_COOLDOWN = 0.15; local MAX_ACCEL = 200
@@ -1225,7 +1103,6 @@ local function getTargetAcceleration(kinPart, targetVel, currentTime)
     return state.smoothedAcceleration, state.smoothedVelocity
 end
 
--- OPTIMIZED: Secant iteration count adapts to distance (fewer iterations for close targets)
 local function solveInterceptVector(shooterPos, targetPart, bulletSpeed, bulletGravityVec, deltaTime, leadTime, zoomScale)
     if typeof(bulletSpeed) ~= "number" or bulletSpeed <= 0 then return nil end
     if typeof(shooterPos) ~= "Vector3" then return nil end
@@ -1236,9 +1113,15 @@ local function solveInterceptVector(shooterPos, targetPart, bulletSpeed, bulletG
     local currentTime = os.clock()
     local targetPos = targetPart.Position
     local kinPart = getKinematicPart(targetPart)
-    local targetAcc, targetVel = getTargetAcceleration(kinPart, kinPart.AssemblyLinearVelocity, currentTime)
+    local rootVel = kinPart.AssemblyLinearVelocity
+    local partVel = targetPart.AssemblyLinearVelocity
+    local targetAcc, targetVel = getTargetAcceleration(kinPart, rootVel, currentTime)
+    if isFiniteVec3(partVel) and partVel.Magnitude <= VELOCITY_SANITY then
+        local blended = targetVel:Lerp(partVel, 0.5)
+        if isFiniteVec3(blended) then targetVel = blended end
+    end
     local pingOffset = (State.PingCompensation and (getPing()*0.5) or 0) + (leadTime or 0)
-    local accelLeadCap = MAX_ACCEL_LEAD / (zoomScale or getZoomScale(getCamera()))
+    local accelLeadCap = MAX_ACCEL_LEAD
     
     local function f(t)
         local totalT = t + pingOffset
@@ -1249,25 +1132,45 @@ local function solveInterceptVector(shooterPos, targetPart, bulletSpeed, bulletG
     end
     
     local initialDist = (targetPos - shooterPos).Magnitude
-    local t0 = 0
-    local t1 = (initialDist/bulletSpeed) + pingOffset
+    local hangTime = initialDist / bulletSpeed
+    for _ = 1, 2 do
+        local totalT = hangTime + pingOffset
+        local est = targetPos + (targetVel*totalT) + clampAccelLead(0.5*targetAcc*(totalT^2), accelLeadCap)
+        local disp = est - shooterPos - 0.5*bulletGravityVec*(hangTime*hangTime)
+        hangTime = math.clamp(disp.Magnitude / bulletSpeed, 0, MAX_PREDICTION_TIME)
+    end
+    local t1 = hangTime + pingOffset
     if t1 <= 0 then return safeUnit(targetPos - shooterPos) end
-    
+    local t0 = 0
     local f0 = f(t0); local f1 = f(t1)
-    local t_intercept = t1; local tolerance = 0.001
+    local t_intercept = t1
+    local tolerance = 1e-4
     
-    -- Adaptive iterations: more for long-range, fewer for close-range
-    local maxIter = (initialDist > 500) and 8 or ((initialDist > 200) and 5 or 3)
-    
+    local maxIter = (initialDist > 1000) and 12 or ((initialDist > 500) and 10 or ((initialDist > 200) and 8 or 6))
+    local lo, hi = 0, MAX_PREDICTION_TIME
+    local flo, fhi = f0, f(hi)
     for _ = 1, maxIter do
-        if math.abs(f1 - f0) < 1e-6 then break end
-        local next_t = t1 - f1*(t1-t0)/(f1-f0)
-        if next_t ~= next_t or next_t == math.huge or next_t == -math.huge then
-            t_intercept = t1; break
+        if math.abs(f1) < tolerance then break end
+        local slope = f1 - f0
+        local next_t
+        if math.abs(slope) < 1e-9 then
+            next_t = (lo + hi) * 0.5
+        else
+            next_t = t1 - f1*(t1-t0)/slope
         end
-        t_intercept = math.clamp(next_t, 0, MAX_PREDICTION_TIME)
-        if math.abs(t_intercept - t1) < tolerance then break end
-        t0, f0 = t1, f1; t1 = t_intercept; f1 = f(t1)
+        if next_t ~= next_t or next_t == math.huge or next_t == -math.huge
+            or next_t < lo or next_t > hi then
+            next_t = (lo + hi) * 0.5
+        end
+        if math.abs(next_t - t1) < tolerance then
+            t_intercept = next_t; break
+        end
+        t0, f0 = t1, f1
+        t1 = next_t
+        f1 = f(t1)
+        t_intercept = t1
+        if flo * f1 < 0 then hi, fhi = t1, f1 else lo, flo = t1, f1 end
+        if math.abs(f1) < tolerance or (hi - lo) < tolerance then break end
     end
     
     local state = TargetStates[kinPart]
@@ -1333,10 +1236,9 @@ local function getPredictedPosition(targetPart, shooterPos, deltaTime, leadTime,
     return targetPos
 end
 
-print("[GLX v3.17.5] PART 3/5 loaded — TargetService + Prediction ready")
+print("[GLX v3.17.6] PART 3/5 loaded — TargetService + Prediction ready")
 -- =====================================================================
 -- Part 4/5: ESP Service (v3.17) — shared visibility cache with aimbot
--- ต้องมี Part 1+2+3 รันก่อน
 -- =====================================================================
 
 -- ==========================================
@@ -1369,7 +1271,6 @@ function ESPService:ClearAll()
         end
     end
     table.clear(self.Cache)
-    -- FIXED v3.17.3: เดิมไม่ล้าง ESPRegistry → sweeper ยังถือ instance ที่ตายแล้ว (ค้างจน GC)
     table.clear(ESPRegistry)
 end
 CleanupManager:AddCustomCleanup(function() ESPService:ClearAll() end)
@@ -1440,7 +1341,6 @@ function ESPService:ProcessESP()
                     if entry.NameTag then entry.NameTag:Destroy(); entry.NameTag = nil end
                     entry.Label = nil; entry.ShownVisible = nil
                 else
-                    -- Use shared visibility cache (same cache as aimbot!)
                     if now - entry.LastCheck >= 0.35 then
                         entry.Visible = VisibilityService:CheckVisibility(char, 5, nil)
                         entry.LastCheck = now
@@ -1477,7 +1377,6 @@ function ESPService:ProcessESP()
                         end
                         if head then
                             local nt = entry.NameTag
-                            -- FIXED v3.17.3: ต้อง rebuild เมื่อ Adornee ไม่ใช่ head ปัจจุบัน (เดิมค้างชี้ Head ที่ถูกแทน)
                             if not nt or nt.Parent ~= char or nt.Adornee ~= head then
                                 if nt then pcall(nt.Destroy, nt) end
                                 entry.NameTag = buildNameTag(char, head, player.DisplayName or player.Name)
@@ -1517,7 +1416,6 @@ local function connectESP()
         if not State.ESP and not State.ESPName then return end
         espAccumulator += dt
         if espAccumulator >= ESP_INTERVAL then
-            -- FIXED v3.17.5: หักส่วนที่เหลือแทนการ reset เป็น 0 (ไม่ทิ้งเศษ → tick ไม่แกว่ง)
             espAccumulator -= ESP_INTERVAL
             if espAccumulator > ESP_INTERVAL then espAccumulator = 0 end
             local ok, err = xpcall(espProcessFn, traceFn)
@@ -1525,7 +1423,7 @@ local function connectESP()
             else
                 espErrStreak += 1
                 if espErrStreak == 5 then
-                    warn("[GLX v3.17.5] ESP tick error: "..tostring(err))
+                    warn("[GLX v3.17.6] ESP tick error: "..tostring(err))
                     if setStickyStatus then setStickyStatus("ESP error: "..tostring(err):sub(1,40)) end
                 end
             end
@@ -1534,7 +1432,6 @@ local function connectESP()
 end
 connectESP()
 
--- Sweeper: clean orphaned ESP tags every 8s (reduced from 5s)
 task.spawn(function()
     while getgenv().Glx_Cleanup == CleanupManager and task.wait(8) do
         local owned = {}
@@ -1567,11 +1464,9 @@ task.spawn(function()
     end
 end)
 
-print("[GLX v3.17.5] PART 4/5 loaded — ESP Service ready")
+print("[GLX v3.17.6] PART 4/5 loaded — ESP Service ready")
 -- =====================================================================
 -- Part 5/5: Main Camera Engine + Watchdog + FPS Meter (v3.17)
--- ต้องมี Part 1-4 รันก่อน
--- CHANGES: framerate-independent lerp, better steer logic, proper FOV fallback
 -- =====================================================================
 
 -- ==========================================
@@ -1583,7 +1478,6 @@ do
     if okDraw and drawObj then
         FOVCircle = drawObj
     else
-        -- FIXED: better fallback that won't error on property writes
         FOVCircle = {
             Visible = false,
             _pos = Vector2.new(0, 0),
@@ -1595,7 +1489,6 @@ do
             NumSides = 64,
             Remove = function() end,
         }
-        -- Proxy property writes to dummy fields
         local mt = {
             __index = function(t, k)
                 if k == "Position" then return rawget(t, "_pos") end
@@ -1627,27 +1520,26 @@ local function hasActiveWeapon()
     return character:FindFirstChildOfClass("Tool") ~= nil
 end
 
-print("[GLX v3.17.5] Main loop starting...")
+print("[GLX v3.17.6] Main loop starting...")
 
 local flickUntil = 0; local flickArmStart = nil
-local FLICK_ARM = 0.06; local prevReadLook = nil; local lastWriteLook = nil
-local FLICK_HOLD = 0.10; local STEER_DPS = 30; local STEER_HOLD = 0.22
-local STEER_MIN_INFLUENCE = 0.15; local STEER_TAU = 0.07
+local FLICK_ARM = 0.05; local prevReadLook = nil; local lastWriteLook = nil
+local FLICK_HOLD = 0.06; local STEER_DPS = 30; local STEER_HOLD = 0.14
+local STEER_MIN_INFLUENCE = 0.10; local STEER_TAU = 0.07
 local steerInfluence = 1; local steerHoldStart = nil
 local prevErrDeg = nil; local lastRenderTick = os.clock()
 local renderErrStreak = 0
--- v3.17.1: ตัวแปรกรองสัญญาณ (แก้กล้องสั่นตอนซูม)
-local aimDirSmoothed = nil   -- EMA ของทิศทางเล็ง (กรอง noise จาก prediction)
-local prevAimTarget = nil    -- เป้าเฟรมก่อน — ใช้ตรวจว่าเพิ่งสลับเป้า (ต้อง snap)
-local errTrend = 0           -- EMA ของอัตราการเปลี่ยน error (deg/frame) ใช้ตัดสิน steering
-local steerActive = false    -- hysteresis flag กัน steerInfluence แกว่งทุกเฟรม
+local aimDirSmoothed = nil
+local prevAimTarget = nil
+local errTrend = 0
+local steerActive = false
+local catchUpUntil = 0
+local CATCHUP_TIME = 0.16
 
--- OPTIMIZED: Cache viewport center and FOV calculations per frame
 local function renderTick(deltaTime)
     local camera = getCamera()
     if not camera then return end
 
-    -- FIXED v3.17.5: อ่าน camera.CFrame ครั้งเดียวต่อเฟรม (เดิม index ซ้ำหลายรอบ)
     local camCFrame = camera.CFrame
     local userLook = camCFrame.LookVector
 
@@ -1660,7 +1552,7 @@ local function renderTick(deltaTime)
         if TargetService.CurrentTarget then TargetService:ReleaseTarget() end
         prevErrDeg = nil; steerInfluence = 1
         steerHoldStart = nil; flickArmStart = nil
-        aimDirSmoothed = nil; errTrend = 0; steerActive = false; prevAimTarget = nil
+        aimDirSmoothed = nil; errTrend = 0; steerActive = false; prevAimTarget = nil; catchUpUntil = 0
     end
 
     if aiming then
@@ -1691,10 +1583,6 @@ local function renderTick(deltaTime)
     
     local nowClock = os.clock()
     
-    -- Flick detection
-    -- FIXED v3.17.1: ตอนซูม (FOV แคบ) camera CFrame ที่ script เขียนเองถูกอ่านเป็น "มือผู้เล่น"
-    -- → flick trigger ทุก ~0.16s → ปล่อยเป้า/รับใหม่ → กล้องกระตุกเป็นจังหวะ
-    -- แก้: ยก threshold ตามระดับ zoom (ซูม 5x = ต้อง flick แรงขึ้น 5 เท่าจึงจะปล่อยเป้า)
     local flickThreshold = (State.FlickSpeed or 90) * (zoomSmoothed and math.max(zoomSmoothed, 1) or 1)
     if State.DragSwitch and userDps > flickThreshold then
         if not flickArmStart then flickArmStart = nowClock end
@@ -1705,7 +1593,6 @@ local function renderTick(deltaTime)
         flickArmStart = nil
     end
     
-    -- Zoom smoothing
     if aiming then
         local zoomRaw = getZoomScale(camera)
         if not zoomSmoothed then zoomSmoothed = zoomRaw
@@ -1720,7 +1607,6 @@ local function renderTick(deltaTime)
     local screenCX, screenCY = vp.X*0.5, vp.Y*0.5
     local scaledFOV = State.FOV*(vp.Y/1080)
     
-    -- FOV circle
     if State.ShowFOV then
         local pos = FOVCircle.Position
         if pos.X ~= screenCX or pos.Y ~= screenCY then
@@ -1736,16 +1622,14 @@ local function renderTick(deltaTime)
     
     if not aiming then return end
     
-    -- Flick hold — release target
     if State.DragSwitch and nowClock < flickUntil then
         if TargetService.CurrentTarget then
             switchAwayKey = TargetService.CurrentTarget
             switchCooldownUntil = nowClock + SWITCH_COOLDOWN
             TargetService:ReleaseTarget()
         end
-        -- FIXED v3.17.3: เดิมไม่ล้าง EMA/trend → หลัง flick กล้องยังไถลตามทิศเป้าเก่า
         steerInfluence = 1; steerHoldStart = nil; prevErrDeg = nil
-        aimDirSmoothed = nil; errTrend = 0; steerActive = false
+        aimDirSmoothed = nil; errTrend = 0; steerActive = false; catchUpUntil = 0
         return
     end
     
@@ -1753,7 +1637,6 @@ local function renderTick(deltaTime)
         switchAwayKey = nil
     end
     
-    -- Keep or release current target
     if TargetService.CurrentTarget then
         if not isValidEnemy(TargetService.CurrentTarget) then
             TargetService:ReleaseTarget()
@@ -1772,81 +1655,68 @@ local function renderTick(deltaTime)
         end
     end
     
-    -- Acquire new target
     if not TargetService.CurrentTarget and nowClock - lastAcquireAt >= ACQUIRE_INTERVAL then
         lastAcquireAt = nowClock
         TargetService:AcquireTarget(camera, screenCX, screenCY, scaledFOV)
     end
     
-    -- Switch assist
     if State.SwitchAssist and TargetService.CurrentTarget then
         TargetService:CheckSwitch(camera, screenCX, screenCY, scaledFOV)
     end
     
-    -- Aim at target
-    -- ไม่มีเป้า = ล้างตัวจำ ไม่งั้น acquire เป้าเดิมกลับมาแล้ว targetChanged เป็น false → ไม่ snap
     if not TargetService.CurrentTarget then prevAimTarget = nil end
     local targetPart = TargetService.TargetPart
     if TargetService.CurrentTarget and targetPart and targetPart.Parent then
         local shooterPos = camCFrame.Position
         local zoomScale = zoomSmoothed or 1
-        
-        -- ===== v3.17.1: zoom-stable aim controller =====
-        -- บั๊กเดิม: baseRate ถูกคูณ zoomScale → ที่ 5x alpha/เฟรม = 0.69
-        --           noise ของ prediction ทะลุเข้า camera เกือบ 100% → กล้องสั่น
-        -- แก้: ควบคุมเป็น "pixel error บนจอ" + deadband + EMA + hysteresis
         local sdt = math.min(deltaTime, 1/30)
 
-        -- px ต่อ 1 องศา: ใช้ fovDeg ที่ clamp แล้ว (เดิมใช้ camera.FieldOfView ดิบ → FOV < 1 หรือ > 120 เพี้ยน)
         local fovDeg = math.clamp(camera.FieldOfView, 1, 120)
         local pxPerDeg = (vp.Y * 0.5) / math.max(math.tan(math.rad(fovDeg) * 0.5), 1e-3) * (math.pi / 180)
-        local zoomNow = math.clamp(DEFAULT_FOV / math.max(fovDeg, 1), 1, 12)  -- ใช้ค่าจริง ไม่ clamp 5
+        local zoomNow = math.clamp(DEFAULT_FOV / math.max(fovDeg, 1), 1, 12)
         local scoped = zoomNow > 2
 
-        local speedBase = 12 + State.Smoothness*38   -- อัตราคอนเวิร์จ (px-space ไม่ผูกกับ zoom)
+        local speedBase = 12 + State.Smoothness*38
         local leadTau = State.LagComp and math.min(1/math.max(speedBase, 1), 0.15) or 0
 
         local targetPos = getPredictedPosition(targetPart, shooterPos, deltaTime, leadTau, zoomScale)
         local desiredDirection = safeUnit(targetPos - shooterPos)
 
         if desiredDirection then
-            -- EMA กรองทิศทาง: ตัด noise จาก AssemblyLinearVelocity + accel lead
-            -- tau ยาวขึ้นตาม zoom (ซูมสูง = ต้องนิ่งกว่า)
-            local dirTau = 0.030 + 0.018*zoomNow
+            local targetChanged = TargetService.CurrentTarget ~= prevAimTarget
+            prevAimTarget = TargetService.CurrentTarget
+
+            local dot = math.clamp(userLook:Dot(desiredDirection), -1, 1)
+            local errDeg = math.deg(math.acos(dot))
+
+            if targetChanged or errDeg > 25 then
+                catchUpUntil = nowClock + CATCHUP_TIME
+            end
+            local catchingUp = nowClock < catchUpUntil
+            if catchingUp and errDeg < 0.15 then
+                catchUpUntil = 0; catchingUp = false
+            end
+
+            local dirTau = (0.030 + 0.018*zoomNow) * (catchingUp and 0.28 or 1)
             if not aimDirSmoothed then
                 aimDirSmoothed = desiredDirection
             else
+                if targetChanged then
+                    local primed = safeUnit(aimDirSmoothed:Lerp(desiredDirection, 0.5))
+                    if primed then aimDirSmoothed = primed end
+                end
                 local k = 1 - math.exp(-sdt/dirTau)
                 local blended = safeUnit(aimDirSmoothed:Lerp(desiredDirection, k))
                 if blended then aimDirSmoothed = blended end
             end
             local aimDir = aimDirSmoothed
-
-            -- FIXED v3.17.3: วัด error เทียบ desiredDirection (เป้าจริง) ไม่ใช่ aimDir (EMA)
-            -- เดิมหลังสลับด้าน EMA ชี้เป้าเก่า → errDeg เล็กผิด ๆ → ไม่ snap → กล้องไถลไปผิดทาง
-            local dot = math.clamp(userLook:Dot(desiredDirection), -1, 1)
-            local errDeg = math.deg(math.acos(dot))
-            -- error ใหญ่ (เพิ่งสลับเป้า/หลัง flick) → snap ทันที ไม่ต้องรอ EMA ให้หนืด
-            -- FIXED v3.17.3: เดิม `aimDirSmoothed = aimDir` เป็น no-op (aimDir = aimDirSmoothed อยู่แล้ว)
-            --   → EMA ยังชี้เป้าเก่า หลังสลับด้าน errDeg ค้าง ~60° ในเฟรมแรก
-            local targetChanged = TargetService.CurrentTarget ~= prevAimTarget
-            prevAimTarget = TargetService.CurrentTarget
-            local snapped = false
-            if targetChanged or errDeg > 25 then
-                aimDirSmoothed = desiredDirection
-                aimDir = desiredDirection
-                snapped = true
-            end
             local pxErr = errDeg * pxPerDeg
 
-            -- deadband: noise ใต้ ~1.5px ไม่เขียนกล้อง (กันสั่นตอนล็อคแล้ว)
             local deadbandPx = 1.0 + 0.6*(State.Smoothness or 0.8)
 
-            -- trend ของ error (EMA) — แทนการเทียบ errDeg กับ prevErrDeg ตรง ๆ ที่ toggle ทุกเฟรม
             local errDelta = errDeg - (prevErrDeg or errDeg)
             errTrend += (errDelta - errTrend) * (1 - math.exp(-sdt/0.10))
 
-            -- steering: มี hysteresis + ปิดตอนซูม (ซูมแล้วปล่อยเป้า = ภาพกระตุกหนัก)
             local steerWanted = State.FreeSteer and not scoped and userDps > STEER_DPS
                 and errTrend > 0.30 and errDeg > 1.0
             if steerActive then
@@ -1865,7 +1735,7 @@ local function renderTick(deltaTime)
                     switchCooldownUntil = nowClock + SWITCH_COOLDOWN
                     TargetService:ReleaseTarget()
                     flickUntil = nowClock + FLICK_HOLD
-                    aimDirSmoothed = nil; errTrend = 0; steerActive = false
+                    aimDirSmoothed = nil; errTrend = 0; steerActive = false; catchUpUntil = 0
                     return
                 end
             else
@@ -1876,14 +1746,15 @@ local function renderTick(deltaTime)
             steerInfluence += (infTarget - steerInfluence)*(1 - math.exp(-deltaTime/STEER_TAU))
             steerInfluence = math.clamp(steerInfluence, 0, 1)
 
-            -- คุมความเร็วกล้องเป็น pixel/เฟรม → ที่ zoom เท่าไรก็ไม่ overshoot
             if pxErr > deadbandPx then
                 local alphaBase = 1 - math.exp(-speedBase*sdt)
                 local maxStepPx = (26 + State.Smoothness*34) * (1 + (State.TrackBoost or 1.5)*0.25)
+                if catchingUp then
+                    maxStepPx = maxStepPx * 2.2
+                    alphaBase = math.min(alphaBase * 1.35, 0.65)
+                end
                 local stepPx = math.min(pxErr*alphaBase, maxStepPx) * steerInfluence
                 local alpha = math.clamp(stepPx / math.max(pxErr, 1e-6), 0, 1)
-                -- snap: ข้ามเพดานความเร็ว (maxStepPx) ไปเลย ไม่งั้น errDeg ใหญ่ยังต้องไล่หลายเฟรม
-                if snapped then alpha = 1 end
 
                 local smoothDirection = safeUnit(userLook:Lerp(aimDir, alpha))
                 if smoothDirection then
@@ -1909,7 +1780,7 @@ local function connectRenderLoop()
         else
             renderErrStreak += 1
             if renderErrStreak == 10 then
-                warn("[GLX v3.17.5] aim loop error: "..tostring(err))
+                warn("[GLX v3.17.6] aim loop error: "..tostring(err))
                 if setStickyStatus then setStickyStatus("aim error: "..tostring(err):sub(1,40)) end
             end
         end
@@ -1920,21 +1791,19 @@ connectRenderLoop()
 -- ==========================================
 -- 10. WATCHDOG + FPS METER
 -- ==========================================
-setGlxStatus("v3.17.5 Systems Active")
+setGlxStatus("v3.17.6 Systems Active")
 
 local stickyMsg, stickyUntil = nil, 0
 setStickyStatus = function(msg)
     stickyMsg = tostring(msg); stickyUntil = os.clock() + 6
-    warn("[GLX v3.17.5] "..stickyMsg)
+    warn("[GLX v3.17.6] "..stickyMsg)
     if StatusLabel then StatusLabel.Text = stickyMsg end
 end
 
--- Watchdog + FPS meter (merged: 2 Heartbeat connections → 1 per frame)
 do
     local watchdogAccum = 0
     local fpsFrames, fpsAccum = 0, 0
     CleanupManager:AddConn("Watchdog", RunService.Heartbeat:Connect(function(dt)
-        -- FPS meter (cheap, every frame)
         fpsFrames += 1; fpsAccum += dt
         if fpsAccum >= 1 then
             local fps = math.floor(fpsFrames/fpsAccum + 0.5)
@@ -1948,7 +1817,6 @@ do
             end
         end
 
-        -- Watchdog: reconnect loops if they die
         watchdogAccum += dt
         if watchdogAccum < 1 then return end
         watchdogAccum = 0
@@ -1977,24 +1845,21 @@ end
 -- ==========================================
 -- 11. LOAD REPORT
 -- ==========================================
--- FIXED v3.17.5: LOAD_START ถูกจับที่ต้นสคริปต์ (เดิม os.clock() ดิบ = uptime ไม่ใช่เวลาโหลด)
 local loadSec = math.max(os.clock() - LOAD_START, 0)
--- FIXED v3.17.3: เดิมประกาศแล้วไม่ถูกใช้เลย (dead code)
 local function getMemoryMB()
     local ok, mb = pcall(function() return game:GetService("Stats"):GetTotalMemoryUsageMb() end)
     if ok and type(mb) == "number" then return mb end
     return nil
 end
 
--- FIXED v3.17.3: CurrentCamera อาจเป็น nil ตอนจบ (เดิม index ตรง ๆ = error ท้ายสคริปต์)
 local vpEnd = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(0, 0)
 local memMB = getMemoryMB()
 print(string.format(
-    "[GLX v3.17.5] ALL SYSTEMS READY ✅ | load=%.3fs | gravity=%d | viewport=%dx%d | mem=%s",
+    "[GLX v3.17.6] ALL SYSTEMS READY ✅ | load=%.3fs | gravity=%d | viewport=%dx%d | mem=%s",
     loadSec,
     workspace.Gravity,
     math.floor(vpEnd.X),
     math.floor(vpEnd.Y),
     memMB and string.format("%.0fMB", memMB) or "n/a"
 ))
-setGlxStatus("v3.17.5 Ready — "..math.floor(loadSec*1000).."ms load")
+setGlxStatus("v3.17.6 Ready — "..math.floor(loadSec*1000).."ms load")
